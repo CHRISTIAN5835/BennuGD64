@@ -335,7 +335,7 @@ int instance_go( INSTANCE * r )
 
     while ( !must_exit )
     {
-        if ( (++ps4_trace_count % 1000) == 0 )
+        if ( (++ps4_trace_count % 1000000) == 0 )
         {
             INSTANCE *ps4_father = instance_get(LOCDWORD(r, FATHER));
             const char *ps4_father_name = (ps4_father && ps4_father->proc && ps4_father->proc->name)
