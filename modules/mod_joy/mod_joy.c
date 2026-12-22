@@ -176,9 +176,46 @@ static int modjoy_balls( INSTANCE * my, intptr_t * params )
  *
  **/
 
+/*
+ * SORR PS4: make D-pad navigation edge-triggered only while the caller
+ * belongs to the menu selector process tree. Gameplay callers retain the
+ * original held-state behavior.
+ */
+static int modjoy_is_menu_selector( INSTANCE * my )
+{
+    INSTANCE * current = my;
+    int depth;
+
+    for ( depth = 0; current && depth < 8; depth++ )
+    {
+        if ( current->proc && current->proc->name &&
+             strcmp( current->proc->name, "SELECCIONADOR" ) == 0 )
+            return 1;
+
+        current = instance_getfather( current );
+    }
+
+    return 0;
+}
+
+static int modjoy_menu_hat_edge( int value, int * previous )
+{
+    int pressed = value & ~(*previous);
+    *previous = value;
+    return pressed;
+}
+
+static int modjoy_menu_hat_previous[8];
+static int modjoy_menu_hat_previous_specific[16][8];
+
 static int modjoy_get_hat( INSTANCE * my, intptr_t * params )
 {
-    return ( libjoy_get_hat( params[0] ) ) ;
+    int value = libjoy_get_hat( params[0] );
+
+    if ( modjoy_is_menu_selector( my ) && params[0] >= 0 && params[0] < 8 )
+        value = modjoy_menu_hat_edge( value, &modjoy_menu_hat_previous[params[0]] );
+
+    return value;
 }
 
 /* --------------------------------------------------------------------------- */
@@ -300,7 +337,15 @@ static int modjoy_balls_specific( INSTANCE * my, intptr_t * params )
 
 static int modjoy_get_hat_specific( INSTANCE * my, intptr_t * params )
 {
-    return ( libjoy_get_hat_specific( params[0], params[1] ) );
+    int value = libjoy_get_hat_specific( params[0], params[1] );
+
+    if ( modjoy_is_menu_selector( my ) &&
+         params[0] >= 0 && params[0] < 16 &&
+         params[1] >= 0 && params[1] < 8 )
+        value = modjoy_menu_hat_edge( value,
+            &modjoy_menu_hat_previous_specific[params[0]][params[1]] );
+
+    return value;
 }
 
 /* --------------------------------------------------------------------------- */
