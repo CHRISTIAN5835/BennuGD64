@@ -334,13 +334,6 @@ int instance_go( INSTANCE * r )
     static unsigned long ps4_trace_count = 0;
     while ( !must_exit )
     {
-        /* Snapshot the exact VM instruction before executing it. */
-        ps4_log_set_runtime_context(
-            (r->proc && r->proc->name) ? r->proc->name : "?",
-            (unsigned int)LOCDWORD(r, PROCESS_ID),
-            (unsigned int)(ptr - r->code),
-            (unsigned int)(r->stack_ptr - r->stack));
-
         if ( (++ps4_trace_count % 1000000) == 0 )
         {
             INSTANCE *ps4_father = instance_get(LOCDWORD(r, FATHER));
@@ -378,6 +371,14 @@ int instance_go( INSTANCE * r )
             return_value = LOCDWORD( r, PROCESS_ID );
             goto break_all;
         }
+
+        /* Snapshot only after stack bounds have been validated. */
+        ps4_log_set_runtime_context(
+            (r->proc && r->proc->name) ? r->proc->name : "?",
+            (unsigned int)LOCDWORD(r, PROCESS_ID),
+            (unsigned int)(ptr - r->code),
+            (unsigned int)(r->stack_ptr - r->stack),
+            (unsigned int)*ptr);
 
         /* If I was killed or I'm waiting status, then exit */
         status = LOCDWORD( r, STATUS );
