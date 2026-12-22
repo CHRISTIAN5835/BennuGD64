@@ -108,8 +108,7 @@ static int modkey_is_menu_process( INSTANCE * my )
     return 0;
 }
 
-static unsigned char modkey_menu_previous[65536][4];
-static INSTANCE * modkey_menu_owner[65536];
+static unsigned char modkey_menu_previous[4];
 
 static int modkey_direction_slot( int code )
 {
@@ -127,7 +126,7 @@ static int modkey_key( INSTANCE * my, intptr_t * params )
 {
     int code = ( int ) params[0];
     int value = _get_key( code );
-    int slot, pid;
+    int slot;
 
     if ( !my || !modkey_is_menu_process( my ) )
         return value;
@@ -136,25 +135,20 @@ static int modkey_key( INSTANCE * my, intptr_t * params )
     if ( slot < 0 )
         return value;
 
-    pid = ( int ) LOCDWORD( mod_key, my, PROCESS_ID );
-    if ( pid < 0 || pid >= 65536 )
-        return value;
-
-    if ( modkey_menu_owner[pid] != my )
-    {
-        memset( modkey_menu_previous[pid], 0, sizeof( modkey_menu_previous[pid] ) );
-        modkey_menu_owner[pid] = my;
-    }
-
+    /*
+     * One shared edge state is intentional: menu navigation must react once
+     * per physical press, even when several menu-related processes call KEY()
+     * during the same frame. No module-local process ID is needed here.
+     */
     if ( value )
     {
-        if ( modkey_menu_previous[pid][slot] )
+        if ( modkey_menu_previous[slot] )
             return 0;
-        modkey_menu_previous[pid][slot] = 1;
+        modkey_menu_previous[slot] = 1;
         return 1;
     }
 
-    modkey_menu_previous[pid][slot] = 0;
+    modkey_menu_previous[slot] = 0;
     return 0;
 }
 
