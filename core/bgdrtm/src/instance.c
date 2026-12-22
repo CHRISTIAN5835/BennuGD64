@@ -62,6 +62,17 @@
 #define HASH_INSTANCE(id)   (unsigned int)(((( uint32_t )(id)) >> 2 ) & 0x0000ffff)
 #define HASH_SIZE           65536
 
+/* Release an instance whose allocations have not yet been linked globally. */
+static void instance_release_unlinked( INSTANCE * r )
+{
+    if ( !r ) return;
+    if ( r->stack ) free( r->stack );
+    if ( r->locdata ) bgd_low_free( r->locdata );
+    if ( r->pubdata ) bgd_low_free( r->pubdata );
+    if ( r->pridata ) bgd_low_free( r->pridata );
+    free( r );
+}
+
 INSTANCE ** hashed_by_id = NULL;
 INSTANCE ** hashed_by_instance = NULL;
 INSTANCE ** hashed_by_type = NULL;
@@ -324,14 +335,33 @@ INSTANCE * instance_duplicate( INSTANCE * father )
     int n, pid ;
     uint32_t type ;
 
+    size_t stack_bytes;
+    size_t stack_used;
+
+    if ( !father || !father->stack || !father->stack_ptr ||
+         father->stack[0] <= 0 || father->stack_ptr < father->stack )
+        return NULL;
+
+    stack_bytes = ( size_t ) father->stack[0];
+    stack_used = ( size_t )( father->stack_ptr - father->stack ) * sizeof( *father->stack );
+    if ( stack_used > stack_bytes )
+        return NULL;
+
     if ( ( pid = instance_getid() ) == -1 ) return NULL;
 
     r = ( INSTANCE * ) calloc( 1, sizeof( INSTANCE ) ) ;
-    assert( r ) ;
+    if ( !r ) return NULL;
 
-    r->pridata          = ( int * ) bgd_low_malloc( father->private_size + 4 ) ;
-    r->pubdata          = ( int * ) bgd_low_malloc( father->public_size + 4 ) ;
-    r->locdata          = ( int * ) bgd_low_malloc( local_size + 4 ) ;
+    r->pridata = ( int * ) bgd_low_malloc( father->private_size + 4 );
+    r->pubdata = ( int * ) bgd_low_malloc( father->public_size + 4 );
+    r->locdata = ( int * ) bgd_low_malloc( local_size + 4 );
+    r->stack = malloc( stack_bytes );
+    if ( !r->pridata || !r->pubdata || !r->locdata || !r->stack )
+    {
+        instance_release_unlinked( r );
+        return NULL;
+    }
+
     r->code             = father->code ;
     r->codeptr          = father->codeptr ;
     r->exitcode         = father->exitcode ;
@@ -397,9 +427,8 @@ INSTANCE * instance_duplicate( INSTANCE * father )
     r->called_by = NULL;
 
     /* Preserve the historical number of stack slots (STACK_SIZE bytes of ints). */
-    r->stack = malloc( (size_t)father->stack[0] );
-    memmove( r->stack, father->stack, (size_t)( father->stack_ptr - father->stack ) * sizeof( *father->stack ) );
-    r->stack_ptr = &r->stack[1];
+    memmove( r->stack, father->stack, stack_used );
+    r->stack_ptr = &r->stack[ father->stack_ptr - father->stack ];
 
     /* Initialize list pointers */
 
@@ -435,14 +464,24 @@ INSTANCE * instance_new( PROCDEF * proc, INSTANCE * father )
     INSTANCE * r, * brother;
     int n, pid;
 
+    size_t stack_bytes = ( STACK_SIZE / sizeof( int32_t ) ) * sizeof( intptr_t );
+
+    if ( !proc ) return NULL;
     if ( ( pid = instance_getid() ) == -1 ) return NULL;
 
     r = ( INSTANCE * ) calloc( 1, sizeof( INSTANCE ) ) ;
-    assert( r ) ;
+    if ( !r ) return NULL;
 
-    r->pridata          = ( int * ) bgd_low_malloc( proc->private_size + 4 ) ;
-    r->pubdata          = ( int * ) bgd_low_malloc( proc->public_size + 4 ) ;
-    r->locdata          = ( int * ) bgd_low_malloc( local_size + 4 ) ;
+    r->pridata = ( int * ) bgd_low_malloc( proc->private_size + 4 );
+    r->pubdata = ( int * ) bgd_low_malloc( proc->public_size + 4 );
+    r->locdata = ( int * ) bgd_low_malloc( local_size + 4 );
+    r->stack = malloc( stack_bytes );
+    if ( !r->pridata || !r->pubdata || !r->locdata || !r->stack )
+    {
+        instance_release_unlinked( r );
+        return NULL;
+    }
+
     r->code             = proc->code ;
     r->codeptr          = proc->code ;
     r->exitcode         = proc->exitcode ;
@@ -514,9 +553,8 @@ INSTANCE * instance_new( PROCDEF * proc, INSTANCE * father )
     r->called_by = NULL;
 
     /* STACK_SIZE is historically a byte budget for int slots; keep the same slot count. */
-    r->stack = malloc( ( STACK_SIZE / sizeof( int32_t ) ) * sizeof( intptr_t ) );
     r->stack_ptr = &r->stack[1];
-    r->stack[0] = ( STACK_SIZE / sizeof( int32_t ) ) * sizeof( intptr_t );
+    r->stack[0] = ( intptr_t ) stack_bytes;
 
     /* Initialize list pointers */
 
