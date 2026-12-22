@@ -186,10 +186,14 @@ static int modjoy_is_menu_selector( INSTANCE * my )
     INSTANCE * current = my;
     int depth;
 
-    for ( depth = 0; current && depth < 8; depth++ )
+    for ( depth = 0; current && depth < 16; depth++ )
     {
         if ( current->proc && current->proc->name &&
-             strcmp( current->proc->name, "SELECCIONADOR" ) == 0 )
+             ( strcmp( current->proc->name, "SELECCIONADOR" ) == 0 ||
+               strcmp( current->proc->name, "CONTROLADOR" ) == 0 ||
+               strcmp( current->proc->name, "SCROLL_INTRO" ) == 0 ||
+               strcmp( current->proc->name, "MAIN_MENU" ) == 0 ||
+               strcmp( current->proc->name, "ROUTE_MAP" ) == 0 ) )
             return 1;
 
         current = instance_getfather( current );
