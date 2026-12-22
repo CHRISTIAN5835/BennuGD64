@@ -136,7 +136,7 @@ static int modkey_key( INSTANCE * my, intptr_t * params )
     if ( slot < 0 )
         return value;
 
-    pid = LOCDWORD( my, PROCESS_ID );
+    pid = ( int ) LOCDWORD( mod_key, my, PROCESS_ID );
     if ( pid < 0 || pid >= 65536 )
         return value;
 
