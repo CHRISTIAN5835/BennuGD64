@@ -443,10 +443,19 @@ int instance_go( INSTANCE * r )
             /* Process calls */
 
             case MN_CLONE:
-                i = instance_duplicate( r ) ;
-                i->codeptr = ptr + 2 ;
-                ptr = r->code + ptr[1] ;
-                continue ;
+                i = instance_duplicate( r );
+                if ( !i )
+                {
+                    fprintf( stderr, "ERROR: Cannot clone process %s(%d): allocation or stack validation failed\\n",
+                             r->proc->name, LOCDWORD( r, PROCESS_ID ) );
+                    must_exit = 1;
+                    r->codeptr = ptr;
+                    return_value = LOCDWORD( r, PROCESS_ID );
+                    goto break_all;
+                }
+                i->codeptr = ptr + 2;
+                ptr = r->code + ptr[1];
+                continue;
 
             case MN_CALL:
             case MN_PROC:
@@ -461,9 +470,16 @@ int instance_go( INSTANCE * r )
                 }
 
                 /* Process uses FRAME or locals, must create an instance */
-                i = instance_new( proc, r ) ;
-
-                assert ( i ) ;
+                i = instance_new( proc, r );
+                if ( !i )
+                {
+                    fprintf( stderr, "ERROR: Cannot create process %s from %s(%d): allocation failed\\n",
+                             proc->name, r->proc->name, LOCDWORD( r, PROCESS_ID ) );
+                    must_exit = 1;
+                    r->codeptr = ptr;
+                    return_value = LOCDWORD( r, PROCESS_ID );
+                    goto break_all;
+                }
 
                 for ( n = 0; n < proc->params; n++ )
                     PRIDWORD( i, 4 * n ) = r->stack_ptr[-proc->params+n] ;
