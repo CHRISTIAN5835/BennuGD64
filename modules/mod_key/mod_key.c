@@ -37,6 +37,8 @@
 #include "xctype.h"
 
 #include "libkey.h"
+#include "instance.h"
+#include "offsets.h"
 
 /* --------------------------------------------------------------------------- */
 
@@ -77,9 +79,82 @@ static _inline int _get_key( int code )
 
 /* --------------------------------------------------------------------------- */
 
+/*
+ * SORR PS4: menu navigation uses one key-down event per physical press.
+ * The native DualShock backend exposes D-pad state through keystate, which
+ * is level-triggered. Filter only menu-process calls so gameplay movement
+ * can continue to use held keys.
+ */
+static int modkey_is_menu_process( INSTANCE * my )
+{
+    INSTANCE * current = my;
+    int depth;
+
+    for ( depth = 0; current && depth < 16; depth++ )
+    {
+        if ( current->proc && current->proc->name &&
+             ( strcmp( current->proc->name, "SELECCIONADOR" ) == 0 ||
+               strcmp( current->proc->name, "CONTROLADOR" ) == 0 ||
+               strcmp( current->proc->name, "SCROLL_INTRO" ) == 0 ||
+               strcmp( current->proc->name, "MAIN_MENU" ) == 0 ||
+               strcmp( current->proc->name, "MENU" ) == 0 ||
+               strcmp( current->proc->name, "ROUTE_MAP" ) == 0 ) )
+            return 1;
+
+        current = instance_getfather( current );
+    }
+
+    return 0;
+}
+
+static unsigned char modkey_menu_previous[65536][4];
+static INSTANCE * modkey_menu_owner[65536];
+
+static int modkey_direction_slot( int code )
+{
+    switch ( code )
+    {
+        case 72: return 0; /* Up */
+        case 80: return 1; /* Down */
+        case 75: return 2; /* Left */
+        case 77: return 3; /* Right */
+        default: return -1;
+    }
+}
+
 static int modkey_key( INSTANCE * my, intptr_t * params )
 {
-    return ( _get_key( params[0] ) );
+    int code = ( int ) params[0];
+    int value = _get_key( code );
+    int slot, pid;
+
+    if ( !my || !modkey_is_menu_process( my ) )
+        return value;
+
+    slot = modkey_direction_slot( code );
+    if ( slot < 0 )
+        return value;
+
+    pid = LOCDWORD( my, PROCESS_ID );
+    if ( pid < 0 || pid >= 65536 )
+        return value;
+
+    if ( modkey_menu_owner[pid] != my )
+    {
+        memset( modkey_menu_previous[pid], 0, sizeof( modkey_menu_previous[pid] ) );
+        modkey_menu_owner[pid] = my;
+    }
+
+    if ( value )
+    {
+        if ( modkey_menu_previous[pid][slot] )
+            return 0;
+        modkey_menu_previous[pid][slot] = 1;
+        return 1;
+    }
+
+    modkey_menu_previous[pid][slot] = 0;
+    return 0;
 }
 
 /* --------------------------------------------------------------------------- */
