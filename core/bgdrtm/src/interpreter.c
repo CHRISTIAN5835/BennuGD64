@@ -373,9 +373,9 @@ int instance_go( INSTANCE * r )
 
         /* Guard the VM stack before any opcode can dereference or advance it. */
         if ( !r->stack || r->stack[0] <= 0 || !r->stack_ptr ||
-             r->stack_ptr < r->stack ||
-             (size_t)(r->stack_ptr - r->stack) >=
-                 (size_t)r->stack[0] / sizeof(*r->stack) )
+             (uintptr_t)r->stack_ptr < (uintptr_t)r->stack ||
+             (uintptr_t)r->stack_ptr >=
+                 (uintptr_t)r->stack + (size_t)r->stack[0] )
         {
             fprintf( stderr,
                      "ERROR: Runtime stack overflow/corruption in %s(%d): stack=%p ptr=%p capacity=%ld slots\n",
