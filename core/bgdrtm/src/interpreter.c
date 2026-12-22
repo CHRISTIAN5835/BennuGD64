@@ -45,6 +45,13 @@
 
 #include "typedef_st.h"
 #include "interpreter_p.h"
+#include "debugger/mode.h"
+#ifdef BGD_IDE_DEBUGGER
+#include "debugger/hook.h"
+#define BGD_SYSCALL(r,p,id) (bgdi_debugging ? vm_syscall(r,p,id) : (p)->func(r,(r)->stack_ptr))
+#else
+#define BGD_SYSCALL(r,p,id) ((p)->func(r,(r)->stack_ptr))
+#endif
 
 #ifdef TARGET_PS2
 #include "misc_ps2.h"
@@ -242,7 +249,9 @@ int instance_go_one_turn( void )
 #endif
                 for ( n = 0; n < handler_hook_count; n++ )
                     handler_hook_list[n].hook();
+                BGD_TRACE(vm_frame());
             }
+            BGD_TRACE(profile_frame());
             /* Hook */
 
             return 1 ;
@@ -270,7 +279,20 @@ int instance_go_all()
 
 /* ---------------------------------------------------------------------- */
 
+#ifdef BGD_IDE_DEBUGGER
+static int editor_execute(INSTANCE *r);
+int instance_go(INSTANCE *r) {
+    if (!r) return 0;
+    if (!bgdi_debugging) return editor_execute(r);
+    EditorCost *parent = profile_enter(r);
+    int result = editor_execute(r);
+    profile_leave(parent);
+    return result;
+}
+static int editor_execute(INSTANCE *r)
+#else
 int instance_go( INSTANCE * r )
+#endif
 {
     if ( !r ) return 0 ;
 
@@ -357,6 +379,7 @@ int instance_go( INSTANCE * r )
             mnemonic_dump( *ptr, ptr[1] ) ;
         }
 
+        BGD_TRACE(undo_before(r, *ptr));
         switch ( *ptr )
         {
             /* Stack manipulation */
@@ -411,6 +434,7 @@ int instance_go( INSTANCE * r )
                 if ( !proc )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Unknown process\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Unknown process"));
                     exit( 0 );
                 }
 
@@ -490,12 +514,13 @@ int instance_go( INSTANCE * r )
                 {
                     const char * pname = sysproc_name( ptr[1] );
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Unknown system function (%d %s) [sysproc_table=%u]\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), ptr[1], pname ? pname : "?", dcb.data.NSysProcsCodes ) ;
+                    BGD_TRACE(editor_fault(r, "Unknown system function"));
                     exit( 0 );
                 }
 
                 r->stack_ptr -= p->params ;
                 {
-                    int result = ( *p->func )( r, r->stack_ptr ) ;
+                    int result = BGD_SYSCALL(r, p, ptr[1]);
                     /* Float results are bit-patterns in the low 32 bits; zero-extend
                      * so sign-extension does not corrupt later integer math. */
                     if ( p->type == TYPE_FLOAT )
@@ -513,10 +538,11 @@ int instance_go( INSTANCE * r )
                 {
                     const char * pname = sysproc_name( ptr[1] );
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Unknown system process (%d %s) [sysproc_table=%u]\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), ptr[1], pname ? pname : "?", dcb.data.NSysProcsCodes ) ;
+                    BGD_TRACE(editor_fault(r, "Unknown system process"));
                     exit( 0 );
                 }
                 r->stack_ptr -= p->params ;
-                ( *p->func )( r, r->stack_ptr ) ;
+                BGD_SYSCALL(r, p, ptr[1]);
                 ptr += 2 ;
                 break ;
 
@@ -582,6 +608,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -601,6 +628,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -659,6 +687,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -672,6 +701,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -684,6 +714,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -697,6 +728,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -752,6 +784,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -765,6 +798,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -832,6 +866,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -844,6 +879,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -856,6 +892,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -868,6 +905,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -932,6 +970,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -944,6 +983,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -956,6 +996,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -968,6 +1009,7 @@ int instance_go( INSTANCE * r )
                 if ( !i )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Process %d not active\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), r->stack_ptr[-1] ) ;
+                    BGD_TRACE(editor_fault(r, "Process not active"));
                     exit( 0 );
                 }
                 else
@@ -1095,6 +1137,7 @@ int instance_go( INSTANCE * r )
                 if ( r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 r->stack_ptr[-2] = stack_from_i32( ( int32_t ) r->stack_ptr[-2] / ( int32_t ) r->stack_ptr[-1] ) ;
@@ -1108,6 +1151,7 @@ int instance_go( INSTANCE * r )
                 if ( r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 r->stack_ptr[-2] = stack_from_u32( ( uint32_t )r->stack_ptr[-2] / ( uint32_t )r->stack_ptr[-1] ) ;
@@ -1121,6 +1165,7 @@ int instance_go( INSTANCE * r )
                 if ( r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 r->stack_ptr[-2] = stack_from_i32( ( int32_t ) r->stack_ptr[-2] % ( int32_t ) r->stack_ptr[-1] ) ;
@@ -1134,6 +1179,7 @@ int instance_go( INSTANCE * r )
                 if ( r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 r->stack_ptr[-2] = stack_from_u32( ( uint32_t )r->stack_ptr[-2] % ( uint32_t )r->stack_ptr[-1] ) ;
@@ -1596,6 +1642,7 @@ int instance_go( INSTANCE * r )
             case MN_LETNP:
             case MN_LETNP | MN_UNSIGNED:
                 ( *( int32_t * )( r->stack_ptr[-2] ) ) = r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr -= 2 ;
                 ptr++ ;
                 break ;
@@ -1603,6 +1650,7 @@ int instance_go( INSTANCE * r )
             case MN_LET:
             case MN_LET | MN_UNSIGNED:
                 ( *( int32_t * )( r->stack_ptr[-2] ) ) = r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1610,18 +1658,21 @@ int instance_go( INSTANCE * r )
             case MN_INC:
             case MN_INC | MN_UNSIGNED:
                 ( *( int32_t * )( r->stack_ptr[-1] ) ) += ptr[1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-1]));
                 ptr += 2 ;
                 break ;
 
             case MN_DEC:
             case MN_DEC | MN_UNSIGNED:
                 ( *( int32_t * )( r->stack_ptr[-1] ) ) -= ptr[1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-1]));
                 ptr += 2 ;
                 break ;
 
             case MN_POSTDEC:
             case MN_POSTDEC | MN_UNSIGNED:
                 ( *( int32_t * )( r->stack_ptr[-1] ) ) -= ptr[1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-1]));
                 r->stack_ptr[-1] = *( int32_t * )( r->stack_ptr[-1] ) + ptr[1] ;
                 ptr += 2 ;
                 break ;
@@ -1629,6 +1680,7 @@ int instance_go( INSTANCE * r )
             case MN_POSTINC:
             case MN_POSTINC | MN_UNSIGNED:
                 *(( int32_t * )( r->stack_ptr[-1] ) ) += ptr[1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-1]));
                 r->stack_ptr[-1] = *( int32_t * )( r->stack_ptr[-1] ) - ptr[1] ;
                 ptr += 2 ;
                 break ;
@@ -1636,6 +1688,7 @@ int instance_go( INSTANCE * r )
             case MN_VARADD:
             case MN_VARADD | MN_UNSIGNED:
                 *( int32_t * )( r->stack_ptr[-2] ) += r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1643,6 +1696,7 @@ int instance_go( INSTANCE * r )
             case MN_VARSUB:
             case MN_VARSUB | MN_UNSIGNED:
                 *( int32_t * )( r->stack_ptr[-2] ) -= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1650,6 +1704,7 @@ int instance_go( INSTANCE * r )
             case MN_VARMUL:
             case MN_VARMUL | MN_UNSIGNED:
                 *( int32_t * )( r->stack_ptr[-2] ) *= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1659,9 +1714,11 @@ int instance_go( INSTANCE * r )
                 if ( r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 *( int32_t * )( r->stack_ptr[-2] ) /= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1671,9 +1728,11 @@ int instance_go( INSTANCE * r )
                 if ( r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 *( int32_t * )( r->stack_ptr[-2] ) %= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1681,6 +1740,7 @@ int instance_go( INSTANCE * r )
             case MN_VAROR:
             case MN_VAROR | MN_UNSIGNED:
                 *( int32_t * )( r->stack_ptr[-2] ) |= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1688,6 +1748,7 @@ int instance_go( INSTANCE * r )
             case MN_VARXOR:
             case MN_VARXOR | MN_UNSIGNED:
                 *( int32_t * )( r->stack_ptr[-2] ) ^= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1695,30 +1756,35 @@ int instance_go( INSTANCE * r )
             case MN_VARAND:
             case MN_VARAND | MN_UNSIGNED:
                 *( int32_t * )( r->stack_ptr[-2] ) &= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
 
             case MN_VARROR:
                 *( int32_t * )( r->stack_ptr[-2] ) >>= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
 
             case MN_VARROR | MN_UNSIGNED:
                 *( uint32_t * )( r->stack_ptr[-2] ) >>= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
 
             case MN_VARROL:
                 *( int32_t * )( r->stack_ptr[-2] ) <<= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
 
             case MN_VARROL | MN_UNSIGNED:
                 *( uint32_t * )( r->stack_ptr[-2] ) <<= r->stack_ptr[-1] ;
+                BGD_TRACE(visual_store(r, (uintptr_t)r->stack_ptr[-2]));
                 r->stack_ptr-- ;
                 ptr++ ;
                 break ;
@@ -1791,6 +1857,7 @@ int instance_go( INSTANCE * r )
                 if (( int16_t )r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 *( int16_t * )( r->stack_ptr[-2] ) /= ( int16_t )r->stack_ptr[-1] ;
@@ -1803,6 +1870,7 @@ int instance_go( INSTANCE * r )
                 if (( int16_t )r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 *( int16_t * )( r->stack_ptr[-2] ) %= ( int16_t )r->stack_ptr[-1] ;
@@ -1923,6 +1991,7 @@ int instance_go( INSTANCE * r )
                 if (( uint8_t )r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 *( uint8_t * )( r->stack_ptr[-2] ) /= ( uint8_t )r->stack_ptr[-1] ;
@@ -1935,6 +2004,7 @@ int instance_go( INSTANCE * r )
                 if (( uint8_t )r->stack_ptr[-1] == 0 )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Division by zero\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Division by zero"));
                     exit( 0 );
                 }
                 *( uint8_t * )( r->stack_ptr[-2] ) %= ( uint8_t )r->stack_ptr[-1] ;
@@ -2160,6 +2230,7 @@ int instance_go( INSTANCE * r )
                 if ( !proct )
                 {
                     fprintf( stderr, "ERROR: Runtime error in %s(%d) - Invalid type\n", r->proc->name, LOCDWORD( r, PROCESS_ID ) ) ;
+                    BGD_TRACE(editor_fault(r, "Invalid type"));
                     exit( 0 );
                 }
                 *r->stack_ptr++ = proct->type ;
@@ -2233,6 +2304,7 @@ int instance_go( INSTANCE * r )
                 break ;
 
             case MN_SENTENCE:
+                BGD_TRACE(ptr = editor_sentence(r, ptr));
                 trace_sentence     = ptr[1];
                 trace_instance     = r;
                 ptr += 2 ;
@@ -2240,12 +2312,14 @@ int instance_go( INSTANCE * r )
 
             default:
                 fprintf( stderr, "ERROR: Runtime error in %s(%d) - Mnemonic 0x%02X not implemented\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), *ptr ) ;
+                BGD_TRACE(editor_fault(r, "Unsupported instruction"));
                 exit( 0 );
         }
 
         if ( r->stack_ptr < r->stack )
         {
             fprintf( stderr, "ERROR: Runtime error in %s(%d) - Critical Stack Problem StackBase=%p StackPTR=%p\n", r->proc->name, LOCDWORD( r, PROCESS_ID ), (void *)r->stack, (void *)r->stack_ptr ) ;
+            BGD_TRACE(editor_fault(r, "Invalid operand stack"));
             exit( 0 );
         }
 
