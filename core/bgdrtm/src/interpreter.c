@@ -446,7 +446,7 @@ int instance_go( INSTANCE * r )
                 i = instance_duplicate( r );
                 if ( !i )
                 {
-                    fprintf( stderr, "ERROR: Cannot clone process %s(%d): allocation or stack validation failed\\n",
+                    fprintf( stderr, "ERROR: Cannot clone process %s(%d): allocation or stack validation failed\n",
                              r->proc->name, LOCDWORD( r, PROCESS_ID ) );
                     must_exit = 1;
                     r->codeptr = ptr;
@@ -473,7 +473,7 @@ int instance_go( INSTANCE * r )
                 i = instance_new( proc, r );
                 if ( !i )
                 {
-                    fprintf( stderr, "ERROR: Cannot create process %s from %s(%d): allocation failed\\n",
+                    fprintf( stderr, "ERROR: Cannot create process %s from %s(%d): allocation failed\n",
                              proc->name, r->proc->name, LOCDWORD( r, PROCESS_ID ) );
                     must_exit = 1;
                     r->codeptr = ptr;
