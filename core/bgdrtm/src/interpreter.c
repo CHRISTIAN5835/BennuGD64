@@ -378,7 +378,7 @@ int instance_go( INSTANCE * r )
                  (size_t)r->stack[0] / sizeof(*r->stack) )
         {
             fprintf( stderr,
-                     "ERROR: Runtime stack overflow/corruption in %s(%d): stack=%p ptr=%p capacity=%ld slots\\n",
+                     "ERROR: Runtime stack overflow/corruption in %s(%d): stack=%p ptr=%p capacity=%ld slots\n",
                      (r->proc && r->proc->name) ? r->proc->name : "?",
                      LOCDWORD( r, PROCESS_ID ),
                      (void *)r->stack,
