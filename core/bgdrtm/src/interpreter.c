@@ -337,12 +337,16 @@ int instance_go( INSTANCE * r )
     {
         if ( (++ps4_trace_count % 1000) == 0 )
         {
-            char ps4_trace_msg[256];
+            INSTANCE *ps4_father = instance_get(LOCDWORD(r, FATHER));
+            const char *ps4_father_name = (ps4_father && ps4_father->proc && ps4_father->proc->name)
+                ? ps4_father->proc->name : "?";
+            char ps4_trace_msg[384];
             snprintf(ps4_trace_msg, sizeof(ps4_trace_msg),
-                     "SORR TRACE: process=%s pid=%u father=%u ip=%ld status=%d stack=%ld",
+                     "SORR TRACE: process=%s pid=%u father=%u father_process=%s ip=%ld status=%d stack=%ld",
                      (r->proc && r->proc->name) ? r->proc->name : "?",
                      (unsigned)LOCDWORD(r, PROCESS_ID),
                      (unsigned)LOCDWORD(r, FATHER),
+                     ps4_father_name,
                      (long)(ptr - r->code),
                      LOCDWORD(r, STATUS),
                      (long)(r->stack_ptr - r->stack));
