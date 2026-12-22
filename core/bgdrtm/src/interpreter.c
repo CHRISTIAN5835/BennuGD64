@@ -339,9 +339,10 @@ int instance_go( INSTANCE * r )
         {
             char ps4_trace_msg[256];
             snprintf(ps4_trace_msg, sizeof(ps4_trace_msg),
-                     "SORR TRACE: process=%s pid=%u ip=%ld status=%d stack=%ld",
+                     "SORR TRACE: process=%s pid=%u father=%u ip=%ld status=%d stack=%ld",
                      (r->proc && r->proc->name) ? r->proc->name : "?",
                      (unsigned)LOCDWORD(r, PROCESS_ID),
+                     (unsigned)LOCDWORD(r, FATHER),
                      (long)(ptr - r->code),
                      LOCDWORD(r, STATUS),
                      (long)(r->stack_ptr - r->stack));
