@@ -337,14 +337,28 @@ INSTANCE * instance_duplicate( INSTANCE * father )
 
     size_t stack_bytes;
     size_t stack_used;
+    uintptr_t stack_base;
+    uintptr_t stack_pointer;
+    uintptr_t stack_limit;
 
     if ( !father || !father->stack || !father->stack_ptr ||
-         father->stack[0] <= 0 || father->stack_ptr < father->stack )
+         father->stack[0] <= 0 )
         return NULL;
 
     stack_bytes = ( size_t ) father->stack[0];
-    stack_used = ( size_t )( father->stack_ptr - father->stack ) * sizeof( *father->stack );
-    if ( stack_used > stack_bytes )
+    stack_base = ( uintptr_t ) father->stack;
+    stack_pointer = ( uintptr_t ) father->stack_ptr;
+    if ( stack_bytes > UINTPTR_MAX - stack_base )
+        return NULL;
+    stack_limit = stack_base + stack_bytes;
+
+    /* Validate addresses as integers before subtracting or copying pointers. */
+    if ( stack_pointer < stack_base || stack_pointer > stack_limit )
+        return NULL;
+
+    stack_used = ( size_t )( stack_pointer - stack_base );
+    if ( stack_used > stack_bytes ||
+         stack_used % sizeof( *father->stack ) != 0 )
         return NULL;
 
     if ( ( pid = instance_getid() ) == -1 ) return NULL;
