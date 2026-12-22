@@ -332,25 +332,14 @@ int instance_go( INSTANCE * r )
     trace_sentence = -1;
 
     static unsigned long ps4_trace_count = 0;
-    static unsigned long ps4_context_count = 0;
-
-    /* Keep a recent process/IP snapshot for the PS4 fatal-signal handler. */
-    ps4_log_set_runtime_context(
-        (r->proc && r->proc->name) ? r->proc->name : "?",
-        (unsigned int)LOCDWORD(r, PROCESS_ID),
-        (unsigned int)(ptr - r->code),
-        (unsigned int)(r->stack_ptr - r->stack));
-
     while ( !must_exit )
     {
-        if ( (++ps4_context_count % 256) == 0 )
-        {
-            ps4_log_set_runtime_context(
-                (r->proc && r->proc->name) ? r->proc->name : "?",
-                (unsigned int)LOCDWORD(r, PROCESS_ID),
-                (unsigned int)(ptr - r->code),
-                (unsigned int)(r->stack_ptr - r->stack));
-        }
+        /* Snapshot the exact VM instruction before executing it. */
+        ps4_log_set_runtime_context(
+            (r->proc && r->proc->name) ? r->proc->name : "?",
+            (unsigned int)LOCDWORD(r, PROCESS_ID),
+            (unsigned int)(ptr - r->code),
+            (unsigned int)(r->stack_ptr - r->stack));
 
         if ( (++ps4_trace_count % 1000000) == 0 )
         {
