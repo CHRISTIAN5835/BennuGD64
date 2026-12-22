@@ -39,6 +39,7 @@
 #include "libkey.h"
 #include "instance.h"
 #include "offsets.h"
+#include "dlvaracc.h"
 
 /* --------------------------------------------------------------------------- */
 
