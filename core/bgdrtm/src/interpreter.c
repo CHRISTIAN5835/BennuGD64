@@ -32,6 +32,7 @@
 
 #include "bgdrtm.h"
 #include "dcb.h"
+#include "ps4_log.h"
 
 #include "sysprocs_p.h"
 #include "pslang.h"
@@ -308,8 +309,24 @@ int instance_go( INSTANCE * r )
 
     trace_sentence = -1;
 
+    static unsigned long ps4_trace_count = 0;
+
     while ( !must_exit )
     {
+        if ( (++ps4_trace_count % 1000) == 0 )
+        {
+            char ps4_trace_msg[256];
+            snprintf(ps4_trace_msg, sizeof(ps4_trace_msg),
+                     "SORR TRACE: process=%s pid=%u ip=%ld status=%d stack=%ld",
+                     (r->proc && r->proc->name) ? r->proc->name : "?",
+                     (unsigned)LOCDWORD(r, PROCESS_ID),
+                     (long)(ptr - r->code),
+                     LOCDWORD(r, STATUS),
+                     (long)(r->stack_ptr - r->stack));
+            ps4_log_write(ps4_trace_msg);
+        }
+
+
         /* If I was killed or I'm waiting status, then exit */
         status = LOCDWORD( r, STATUS );
         if (( status & ~STATUS_WAITING_MASK ) == STATUS_KILLED || ( status & STATUS_WAITING_MASK ) )
