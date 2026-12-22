@@ -193,6 +193,7 @@ static int modjoy_is_menu_selector( INSTANCE * my )
                strcmp( current->proc->name, "CONTROLADOR" ) == 0 ||
                strcmp( current->proc->name, "SCROLL_INTRO" ) == 0 ||
                strcmp( current->proc->name, "MAIN_MENU" ) == 0 ||
+               strcmp( current->proc->name, "MENU" ) == 0 ||
                strcmp( current->proc->name, "ROUTE_MAP" ) == 0 ) )
             return 1;
 
