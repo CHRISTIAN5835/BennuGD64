@@ -371,6 +371,25 @@ int instance_go( INSTANCE * r )
         }
 
 
+        /* Guard the VM stack before any opcode can dereference or advance it. */
+        if ( !r->stack || r->stack[0] <= 0 || !r->stack_ptr ||
+             r->stack_ptr < r->stack ||
+             (size_t)(r->stack_ptr - r->stack) >=
+                 (size_t)r->stack[0] / sizeof(*r->stack) )
+        {
+            fprintf( stderr,
+                     "ERROR: Runtime stack overflow/corruption in %s(%d): stack=%p ptr=%p capacity=%ld slots\\n",
+                     (r->proc && r->proc->name) ? r->proc->name : "?",
+                     LOCDWORD( r, PROCESS_ID ),
+                     (void *)r->stack,
+                     (void *)r->stack_ptr,
+                     (long)(r->stack[0] > 0 ? (size_t)r->stack[0] / sizeof(*r->stack) : 0) );
+            must_exit = 1;
+            r->codeptr = ptr;
+            return_value = LOCDWORD( r, PROCESS_ID );
+            goto break_all;
+        }
+
         /* If I was killed or I'm waiting status, then exit */
         status = LOCDWORD( r, STATUS );
         if (( status & ~STATUS_WAITING_MASK ) == STATUS_KILLED || ( status & STATUS_WAITING_MASK ) )
