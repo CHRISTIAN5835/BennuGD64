@@ -87,6 +87,12 @@ static void apply_pad( const OrbisPadData * pad )
 void libkey_ps4_after_init( SDL_Window * window )
 {
     ( void ) window;
+
+    /* libkey can be used without libjoy. Initialize the shared PS4 pad
+       backend here as well, so key() receives controller mappings even
+       when the game does not import the JOY module. libjoy initialization
+       remains safe because ps4_platform_initialize() is idempotent. */
+    ps4_platform_initialize();
     libkey_ps4_after_events();
 }
 
