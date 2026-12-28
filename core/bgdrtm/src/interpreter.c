@@ -788,28 +788,6 @@ int instance_go( INSTANCE * r )
                 ptr++ ;
                 break ;
 
-            /* Pointer loads must honor the pointee width and signedness.
-             * The compiler emits these forms for byte/word array elements. */
-            case MN_PTR | MN_BYTE:
-                r->stack_ptr[-1] = stack_from_i32( *( int8_t * )r->stack_ptr[-1] ) ;
-                ptr++ ;
-                break ;
-
-            case MN_PTR | MN_BYTE | MN_UNSIGNED:
-                r->stack_ptr[-1] = stack_from_u32( *( uint8_t * )r->stack_ptr[-1] ) ;
-                ptr++ ;
-                break ;
-
-            case MN_PTR | MN_WORD:
-                r->stack_ptr[-1] = stack_from_i32( *( int16_t * )r->stack_ptr[-1] ) ;
-                ptr++ ;
-                break ;
-
-            case MN_PTR | MN_WORD | MN_UNSIGNED:
-                r->stack_ptr[-1] = stack_from_u32( *( uint16_t * )r->stack_ptr[-1] ) ;
-                ptr++ ;
-                break ;
-
             case MN_PTR | MN_UNSIGNED:
             case MN_PTR | MN_FLOAT:
                 r->stack_ptr[-1] = stack_from_u32( *( uint32_t * )r->stack_ptr[-1] ) ;
