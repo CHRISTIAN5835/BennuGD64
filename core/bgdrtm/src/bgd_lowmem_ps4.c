@@ -7,9 +7,10 @@
 
 void * bgd_lowmem_ps4_map( size_t size )
 {
-    static uintptr_t next_hint = 0x10000000u;
+    /* Reuse the low address range after unmap instead of advancing forever. */
+    const uintptr_t low_hint = 0x10000000u;
     const size_t page = 16384;
-    void * map = mmap( ( void * ) next_hint, size,
+    void * map = mmap( ( void * ) low_hint, size,
                        PROT_READ | PROT_WRITE,
                        MAP_PRIVATE | MAP_ANON, -1, 0 );
 
@@ -21,7 +22,6 @@ void * bgd_lowmem_ps4_map( size_t size )
         return NULL;
     }
 
-    next_hint = ( ( uintptr_t ) map + size + page - 1 ) & ~( page - 1 );
     return map;
 }
 
